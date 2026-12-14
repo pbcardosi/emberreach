@@ -27,7 +27,7 @@ use emberreach_shared::quests::QuestLog;
 use crate::beasts::{Beast, BeastAssets, Health, spawn_beast};
 use crate::camera::CameraRig;
 use crate::effects::{self, EffectAssets, SPLAT_SECONDS, Splat};
-use crate::players::{AvatarAssets, ChatBubble, HeldWeapon, Motion, OutOfView, spawn_avatar};
+use crate::players::{AvatarAssets, ChatBubble, HeldWeapon, Motion, OutOfView, Worn, spawn_avatar};
 use crate::terrain::tile_center;
 use crate::world::{NodeParts, show_node, spawn_world};
 use crate::{AppState, InWorld};
@@ -432,7 +432,7 @@ fn apply(
 ) {
     let assets = spawners.avatars;
     match msg {
-        ServerMsg::PlayerJoined { id, name, pos } => {
+        ServerMsg::PlayerJoined { id, name, pos, outfit } => {
             session.player_names.insert(id, name.clone());
             if session.avatars.contains_key(&id) {
                 return;
@@ -440,6 +440,7 @@ fn apply(
             let at = tile_center(&session.map, pos);
             let entity = spawn_avatar(commands, assets, id, name, at);
             session.avatars.insert(id, entity);
+            commands.entity(entity).insert(Worn(outfit));
             if id == session.my_id {
                 rig.snap(at);
             } else {
@@ -487,6 +488,11 @@ fn apply(
             }
         }
         ServerMsg::Equipment { equipment } => session.equipment = equipment,
+        ServerMsg::Outfit { id, outfit } => {
+            if let Some(&entity) = session.avatars.get(&id) {
+                commands.entity(entity).insert(Worn(outfit));
+            }
+        }
         ServerMsg::Hits { hits } => {
             for hit in hits {
                 session.splats.push(Splat {

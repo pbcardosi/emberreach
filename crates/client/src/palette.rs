@@ -93,6 +93,8 @@ pub const BASALT: Color = rgb(60, 56, 58);
 pub const IRON: Color = rgb(52, 52, 58);
 pub const BRASS: Color = rgb(190, 150, 70);
 pub const POTION: Color = rgb(255, 120, 60);
+/// Worn cinder iron: reddish, plain and honest.
+pub const CINDER_METAL: Color = rgb(124, 64, 50);
 
 // Creatures and combat
 pub const BEETLE: Color = rgb(84, 84, 92);

@@ -39,7 +39,7 @@ use emberreach_shared::net::{connection_config, now_since_epoch};
 use emberreach_shared::nodes::place_nodes;
 use emberreach_shared::path::find_path;
 use emberreach_shared::protocol::{
-    Channel, ClientMsg, PROTOCOL_ID, PlayerId, PlayerState, ServerMsg, decode, encode,
+    Channel, ClientMsg, Outfit, PROTOCOL_ID, PlayerId, PlayerState, ServerMsg, decode, encode,
 };
 use emberreach_shared::rng::Rng;
 use emberreach_shared::skills::Skills;
@@ -441,6 +441,7 @@ impl Server {
 
         let id = self.next_player_id;
         self.next_player_id += 1;
+        let outfit = Outfit::from(&equipment);
         log::info!("{name} (account {account}, player {id}) entered on connection {client_id}");
         let depleted = self.depleted.keys().copied().collect();
         self.send(
@@ -465,6 +466,7 @@ impl Server {
                 id: p.id,
                 name: p.name.clone(),
                 pos: p.pos,
+                outfit: Outfit::from(&p.equipment),
             })
             .collect();
         for msg in &existing {
@@ -514,6 +516,7 @@ impl Server {
             id,
             name: name.clone(),
             pos,
+            outfit,
         });
         self.broadcast(&ServerMsg::System {
             text: format!("{name} has arrived in Cinderhold."),

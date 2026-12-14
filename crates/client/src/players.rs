@@ -13,7 +13,7 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use emberreach_shared::TICK;
 use emberreach_shared::combat::Style;
-use emberreach_shared::protocol::PlayerId;
+use emberreach_shared::protocol::{Outfit, PlayerId};
 
 use crate::palette;
 
@@ -98,6 +98,15 @@ pub struct HeldWeapon(pub Option<Style>);
 #[derive(Component)]
 pub struct WeaponProp;
 
+/// The gear an avatar is wearing: what's on the head, torso and legs, and
+/// what the off hand holds. Changing it swaps those meshes.
+#[derive(Component, Clone, PartialEq, Eq, Default)]
+pub struct Worn(pub Outfit);
+
+/// A mesh spawned by [`sync_gear`]: a helm, hauberk, greave or shield.
+#[derive(Component)]
+pub struct GearProp;
+
 /// The body parts of an avatar, which swing while walking.
 #[derive(Component)]
 pub struct Limb {
@@ -110,6 +119,10 @@ pub struct Limb {
 /// The lower leg, which bends at the knee while walking.
 #[derive(Component)]
 pub struct Knee;
+
+/// The elbow the hand hangs from, where the shield is worn.
+#[derive(Component)]
+pub struct Hand;
 
 #[derive(Resource)]
 pub struct AvatarAssets {
@@ -125,6 +138,10 @@ pub struct AvatarAssets {
     shoes: Handle<StandardMaterial>,
     belt: Handle<StandardMaterial>,
     buckle: Handle<StandardMaterial>,
+    /// Worn cinder iron, for helms, hauberks, greaves and shields.
+    cinder: Handle<StandardMaterial>,
+    /// Dark embersteel with a warm glow, for the top tier of armour.
+    embersteel: Handle<StandardMaterial>,
     faces: crate::faces::FaceAssets,
 }
 
@@ -143,6 +160,9 @@ struct Shapes {
     sleeve: Handle<Mesh>,
     forearm: Handle<Mesh>,
     hand: Handle<Mesh>,
+    helm: Handle<Mesh>,
+    hauberk: Handle<Mesh>,
+    greave: Handle<Mesh>,
 }
 
 /// One cross-section of a lofted shape: at height `y`, `x` wide either
@@ -258,6 +278,33 @@ const HAIR_LONG: [Ring; 7] = [
     ring(0.26, 0.024, 0.024, 0.03),
 ];
 
+/// A closed helm: a dome over the hair, open across the face.
+const HELM: [Ring; 5] = [
+    ring(0.06, 0.082, 0.03, 0.1),
+    ring(0.14, 0.098, 0.055, 0.11),
+    ring(0.18, 0.094, 0.056, 0.104),
+    ring(0.225, 0.072, 0.042, 0.082),
+    ring(0.26, 0.028, 0.018, 0.024),
+];
+
+/// A chest plate over the tunic, out to the shoulders.
+const HAUBERK: [Ring; 6] = [
+    ring(0.95, 0.162, 0.108, 0.108),
+    ring(1.03, 0.163, 0.108, 0.102),
+    ring(1.15, 0.166, 0.118, 0.098),
+    ring(1.27, 0.193, 0.1, 0.092),
+    ring(1.34, 0.137, 0.072, 0.072),
+    ring(1.375, 0.064, 0.052, 0.052),
+];
+
+/// An iron shin guard, from just under the knee down.
+const GREAVE: [Ring; 4] = [
+    ring(-0.36, 0.05, 0.054, 0.052),
+    ring(-0.2, 0.058, 0.062, 0.06),
+    ring(-0.05, 0.062, 0.066, 0.064),
+    ring(0.02, 0.058, 0.062, 0.056),
+];
+
 impl FromWorld for AvatarAssets {
     fn from_world(world: &mut World) -> Self {
         let faces = crate::faces::FaceAssets::from_world(world);
@@ -348,6 +395,9 @@ impl FromWorld for AvatarAssets {
                 ring(-0.05, 0.03, 0.04, 0.022),
                 ring(0.0, 0.027, 0.032, 0.026),
             ])),
+            helm: meshes.add(loft(&HELM)),
+            hauberk: meshes.add(loft(&HAUBERK)),
+            greave: meshes.add(loft(&GREAVE)),
         };
         let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
         let metal = materials.add(StandardMaterial {
@@ -359,6 +409,13 @@ impl FromWorld for AvatarAssets {
         let spark = materials.add(StandardMaterial {
             base_color: palette::LAVA,
             emissive: palette::LAVA.to_linear() * 4.0,
+            ..default()
+        });
+        let embersteel = materials.add(StandardMaterial {
+            base_color: palette::IRON,
+            metallic: 0.7,
+            perceptual_roughness: 0.4,
+            emissive: palette::EMBERSTEEL.to_linear() * 0.6,
             ..default()
         });
         let mut matte = |c: Color| {
@@ -373,6 +430,7 @@ impl FromWorld for AvatarAssets {
         let hairs = all(&palette::HAIRS);
         let trousers = all(&palette::TROUSERS);
         let tunics = all(&palette::TUNICS);
+        let cinder = matte(palette::CINDER_METAL);
         Self {
             cube,
             metal,
@@ -386,6 +444,8 @@ impl FromWorld for AvatarAssets {
             shoes: matte(palette::BOOTS),
             belt: matte(palette::BELT),
             buckle: matte(palette::BRASS),
+            cinder,
+            embersteel,
             faces,
         }
     }
@@ -508,6 +568,7 @@ pub fn spawn_avatar(
                         Transform::from_xyz(0.0, -0.28, 0.0)
                             .with_rotation(Quat::from_rotation_x(ELBOW_BEND)),
                         Visibility::default(),
+                        Hand,
                     ))
                     .with_children(|elbow| {
                         elbow.spawn(part(&a.shapes.forearm, &skin, Vec3::ZERO));
@@ -662,6 +723,156 @@ pub fn sync_weapons(
     }
 }
 
+/// The material of a worn item: cinder iron by default, embersteel for the
+/// top tier. Anything unrecognized wears plain cinder too.
+fn gear_material(assets: &AvatarAssets, item: &str) -> Handle<StandardMaterial> {
+    if item.starts_with("embersteel") {
+        assets.embersteel.clone()
+    } else {
+        assets.cinder.clone()
+    }
+}
+
+/// Despawns every gear mesh on an avatar, from root down four levels.
+fn strip_gear(
+    commands: &mut Commands,
+    gear: &Query<(), With<GearProp>>,
+    children: &Query<&Children>,
+    entity: Entity,
+) {
+    let Ok(kids) = children.get(entity) else {
+        return;
+    };
+    for child in kids.iter() {
+        if gear.contains(child) {
+            commands.entity(child).despawn();
+        } else {
+            strip_gear(commands, gear, children, child);
+        }
+    }
+}
+
+/// Puts on, takes off and swaps the helm, hauberk, greaves and shield as
+/// `Worn` changes. The helm and chest plate hang off the body; the greaves
+/// ride the knee joints and the shield the off-hand elbow, so they swing
+/// with the body while walking.
+#[allow(clippy::too_many_arguments)] // like `session::receive`: Bevy system parameters
+pub fn sync_gear(
+    mut commands: Commands,
+    assets: Res<AvatarAssets>,
+    avatars: Query<(&Worn, &Children, Entity), Changed<Worn>>,
+    children: Query<&Children>,
+    knees: Query<(), With<Knee>>,
+    hands: Query<&ChildOf, With<Hand>>,
+    limbs: Query<&Limb>,
+    gear: Query<(), With<GearProp>>,
+) {
+    for (worn, kids, root) in &avatars {
+        for child in kids.iter() {
+            strip_gear(&mut commands, &gear, &children, child);
+        }
+        if let Some(item) = worn.0.head.as_deref() {
+            let mat = gear_material(&assets, item);
+            commands.entity(root).with_children(|body| {
+                body.spawn((
+                    Mesh3d(assets.shapes.helm.clone()),
+                    MeshMaterial3d(mat),
+                    Transform::from_xyz(0.0, HEAD_Y, 0.0),
+                    GearProp,
+                ));
+            });
+        }
+        if let Some(item) = worn.0.body.as_deref() {
+            let mat = gear_material(&assets, item);
+            commands.entity(root).with_children(|body| {
+                body.spawn((
+                    Mesh3d(assets.shapes.hauberk.clone()),
+                    MeshMaterial3d(mat),
+                    Transform::from_translation(Vec3::ZERO),
+                    GearProp,
+                ));
+            });
+        }
+        if let Some(item) = worn.0.legs.as_deref() {
+            let mat = gear_material(&assets, item);
+            for knee in knees_under(kids, &children, &knees) {
+                commands.entity(knee).with_children(|shin| {
+                    shin.spawn((
+                        Mesh3d(assets.shapes.greave.clone()),
+                        MeshMaterial3d(mat.clone()),
+                        Transform::from_translation(Vec3::ZERO),
+                        GearProp,
+                    ));
+                });
+            }
+        }
+        if let Some(item) = worn.0.off_hand.as_deref() {
+            let mat = gear_material(&assets, item);
+            for hand in off_hands_under(kids, &children, &hands, &limbs) {
+                commands.entity(hand).with_children(|forearm| {
+                    forearm.spawn((
+                        Mesh3d(assets.cube.clone()),
+                        MeshMaterial3d(mat.clone()),
+                        Transform::from_translation(Vec3::new(0.012, -0.5, 0.02))
+                            .with_rotation(Quat::from_rotation_x(-0.12))
+                            .with_scale(Vec3::new(0.05, 0.52, 0.4)),
+                        GearProp,
+                    ));
+                    forearm.spawn((
+                        Mesh3d(assets.cube.clone()),
+                        MeshMaterial3d(assets.spark.clone()),
+                        Transform::from_translation(Vec3::new(0.04, -0.5, 0.02))
+                            .with_scale(Vec3::splat(0.075)),
+                        GearProp,
+                    ));
+                });
+            }
+        }
+    }
+}
+
+/// The knee entities under an avatar's direct children.
+fn knees_under(
+    kids: &Children,
+    children: &Query<&Children>,
+    knees: &Query<(), With<Knee>>,
+) -> Vec<Entity> {
+    let mut out = Vec::new();
+    for child in kids.iter() {
+        if let Ok(grand) = children.get(child) {
+            for grandchild in grand.iter() {
+                if knees.contains(grandchild) {
+                    out.push(grandchild);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The off-hand elbow under an avatar's direct children: the elbow whose arm
+/// is not the one swinging the tool.
+fn off_hands_under(
+    kids: &Children,
+    children: &Query<&Children>,
+    hands: &Query<&ChildOf, With<Hand>>,
+    limbs: &Query<&Limb>,
+) -> Vec<Entity> {
+    let mut out = Vec::new();
+    for child in kids.iter() {
+        if let Ok(grand) = children.get(child) {
+            for grandchild in grand.iter() {
+                if let Ok(parent) = hands.get(grandchild)
+                    && limbs.get(parent.parent()).is_ok_and(|limb| !limb.tool_arm)
+                {
+                    out.push(grandchild);
+                }
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -724,5 +935,35 @@ mod tests {
             .map(|n| pick(&list, n, 1))
             .collect();
         assert!(spread.len() > 2, "names should get different looks");
+    }
+
+    #[test]
+    fn the_helm_sits_over_the_hair() {
+        // The helm's widest ring clears the long hair's widest ring, so it
+        // reads as worn over the hair, and its top ring closes above the
+        // crown instead of floating.
+        let hair_widest = HAIR_LONG.iter().map(|r| r.x).fold(f32::MIN, f32::max);
+        let helm_widest = HELM.iter().map(|r| r.x).fold(f32::MIN, f32::max);
+        assert!(helm_widest > hair_widest, "{helm_widest} vs {hair_widest}");
+        assert_eq!(
+            HELM.last().map(|r| (r.y, r.x)),
+            Some((0.26, 0.028)),
+            "the top closes to a point above the head"
+        );
+        assert_eq!(HEAD.last().map(|r| r.y), Some(0.245), "the head's crown");
+    }
+
+    #[test]
+    fn armour_clears_the_body_it_shells() {
+        // The hauberk is a little bigger than the tunic all the way up, so
+        // it shows over it instead of disappearing inside, and the greave
+        // clears the shin the same way.
+        let hauberk_widest = HAUBERK.iter().map(|r| r.x).fold(f32::MIN, f32::max);
+        assert_eq!(
+            hauberk_widest, 0.193,
+            "past the shoulders, where the tunic is 0.185"
+        );
+        let greave_widest = GREAVE.iter().map(|r| r.x).fold(f32::MIN, f32::max);
+        assert_eq!(greave_widest, 0.062, "outside the shin's 0.05");
     }
 }

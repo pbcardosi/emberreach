@@ -135,6 +135,7 @@ fn main() {
                     beasts::animate_beasts,
                     effects::fly,
                     players::sync_weapons,
+                    players::sync_gear,
                     session::tick_xp_drops,
                 )
                     .run_if(in_state(AppState::InGame)),

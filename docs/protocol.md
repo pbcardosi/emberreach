@@ -1,4 +1,4 @@
-# Protocol (version 6)
+# Protocol (version 7)
 
 ## Login (TLS over TCP, same port as the game)
 
@@ -53,7 +53,7 @@ Messages are Rust enums in `crates/shared/src/protocol.rs`, encoded with
 | --- | --- | --- |
 | `Welcome { your_id, name, map, tick, motd, skills, inventory, equipment, quests, depleted }` | reliable | In the game. Build the map and nodes from `map`. |
 | `Kicked { reason }` | reliable | The session is ending; disconnect follows. |
-| `PlayerJoined { id, name, pos }` / `PlayerLeft { id }` | reliable | Everyone already here is sent after `Welcome`, including you. |
+| `PlayerJoined { id, name, pos, outfit }` / `PlayerLeft { id }` | reliable | Everyone already here is sent after `Welcome`, including you; `outfit` is what their avatar wears. |
 | `Chat { from, name, text }` | reliable | Sent to everyone, including the speaker. |
 | `System { text }` | reliable | Server notices. |
 | `Game { text }` | reliable | Things that happened to you: "You get some cinderstone." |
@@ -64,6 +64,7 @@ Messages are Rust enums in `crates/shared/src/protocol.rs`, encoded with
 | `Vault { vault }` | reliable | Your whole vault (200 slots), after a change. |
 | `ShopStock { shop, stock }` | reliable | The open shop's shelves changed (anyone's purchase, a sale, or restocking). |
 | `Equipment { equipment }` | reliable | What you're wearing, after a change. |
+| `Outfit { id, outfit }` | reliable | Someone's visible gear (head, body, legs, off-hand; rings never show on a model), to everyone, whenever it changes. |
 | `Shout { from, name, text }` | reliable | Someone shouted. |
 | `Whisper { name, text, outgoing }` | reliable | A private line; `outgoing` is your own copy. |
 | `Friends { friends }` | reliable | Your friends list, with who's online. |

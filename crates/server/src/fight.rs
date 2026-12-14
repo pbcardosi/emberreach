@@ -11,7 +11,7 @@ use emberreach_shared::data::{CreatureDef, Drop, GameData};
 use emberreach_shared::inventory::room_for;
 use emberreach_shared::map::TilePos;
 use emberreach_shared::path::find_path;
-use emberreach_shared::protocol::{Combatant, CreatureState, Hit, ServerMsg};
+use emberreach_shared::protocol::{Combatant, CreatureState, Hit, Outfit, ServerMsg};
 use emberreach_shared::rng::Rng;
 use emberreach_shared::skills::{Skill, Skills, xp_for_level};
 use renet::ClientId;
@@ -147,12 +147,13 @@ impl Server {
             return;
         }
         let i = equip.slot.index();
+        let before = Outfit::from(&player.equipment);
         let previous = player.equipment.slots[i].take();
         player.equipment.slots[i] = Some(stack.item.clone());
         player.inventory.slots[slot] =
             previous.map(|item| emberreach_shared::inventory::ItemStack { item, qty: 1 });
         player.dirty = true;
-        self.send_pack_and_equipment(client_id);
+        self.send_pack_and_equipment(client_id, before);
     }
 
     pub(crate) fn unequip(&mut self, client_id: ClientId, slot: EquipSlot) {
@@ -164,15 +165,24 @@ impl Server {
             self.send(client_id, &game("Your pack is full."));
             return;
         }
+        let before = Outfit::from(&player.equipment);
         player.equipment.slots[slot.index()] = None;
         player.inventory.add(&self.data, &item, 1);
         player.dirty = true;
-        self.send_pack_and_equipment(client_id);
+        self.send_pack_and_equipment(client_id, before);
     }
 
-    fn send_pack_and_equipment(&mut self, client_id: ClientId) {
-        let p = &self.players[&client_id];
-        let (inventory, equipment) = (p.inventory.clone(), p.equipment.clone());
+    fn send_pack_and_equipment(&mut self, client_id: ClientId, before: Outfit) {
+        let player = &self.players[&client_id];
+        let outfit = Outfit::from(&player.equipment);
+        let changed = outfit != before;
+        let id = player.id;
+        let (inventory, equipment) = (player.inventory.clone(), player.equipment.clone());
+        // Only the visible slots matter to other players; tell everyone
+        // (including the wearer, whose own avatar shows it too).
+        if changed {
+            self.broadcast(&ServerMsg::Outfit { id, outfit });
+        }
         self.send(client_id, &ServerMsg::Inventory { inventory });
         self.send(client_id, &ServerMsg::Equipment { equipment });
     }

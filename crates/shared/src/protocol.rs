@@ -18,7 +18,7 @@ use crate::skills::{Skill, Skills};
 
 /// Bumped whenever a message layout changes. The login service refuses
 /// clients that report a different version.
-pub const PROTOCOL_VERSION: u32 = 6;
+pub const PROTOCOL_VERSION: u32 = 7;
 
 /// Identifies Emberreach traffic at the transport layer.
 pub const PROTOCOL_ID: u64 = u64::from_be_bytes(*b"EMBRRCH\0");
@@ -182,6 +182,8 @@ pub enum ServerMsg {
         id: PlayerId,
         name: String,
         pos: TilePos,
+        /// The player's visible gear, for their avatar.
+        outfit: Outfit,
     },
     PlayerLeft {
         id: PlayerId,
@@ -245,6 +247,12 @@ pub enum ServerMsg {
     Equipment {
         equipment: Equipment,
     },
+    /// What someone's visible gear is, whenever it changes. Sent to everyone;
+    /// your own avatar gets it too.
+    Outfit {
+        id: PlayerId,
+        outfit: Outfit,
+    },
     /// Every attack that landed or missed this tick, for hit splats and projectiles.
     Hits {
         hits: Vec<Hit>,
@@ -287,6 +295,28 @@ pub enum ServerMsg {
 pub struct Friend {
     pub name: String,
     pub online: bool,
+}
+
+/// The worn pieces other players can see: what's on the head, body and legs,
+/// and what's carried in the other hand. Rings never show on a model, so the
+/// ring slot doesn't come over the wire.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outfit {
+    pub head: Option<String>,
+    pub body: Option<String>,
+    pub legs: Option<String>,
+    pub off_hand: Option<String>,
+}
+
+impl From<&Equipment> for Outfit {
+    fn from(equipment: &Equipment) -> Self {
+        Outfit {
+            head: equipment.get(EquipSlot::Head).cloned(),
+            body: equipment.get(EquipSlot::Body).cloned(),
+            legs: equipment.get(EquipSlot::Legs).cloned(),
+            off_hand: equipment.get(EquipSlot::OffHand).cloned(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -413,6 +443,24 @@ mod tests {
                     hp: 4,
                     fighting: None,
                 }],
+            },
+            ServerMsg::Outfit {
+                id: PlayerId::MAX,
+                outfit: Outfit {
+                    head: Some("cinder_helm".into()),
+                    body: None,
+                    legs: Some("cinder_legs".into()),
+                    off_hand: Some("cinder_shield".into()),
+                },
+            },
+            ServerMsg::PlayerJoined {
+                id: 2,
+                name: "Bram".into(),
+                pos: TilePos::new(6, 2),
+                outfit: Outfit {
+                    head: Some("cinder_helm".into()),
+                    ..Outfit::default()
+                },
             },
             ServerMsg::Hits {
                 hits: vec![Hit {

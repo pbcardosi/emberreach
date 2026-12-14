@@ -8,7 +8,9 @@ use emberreach_shared::creatures::place_creatures;
 use emberreach_shared::data::GameData;
 use emberreach_shared::map::{MapSpec, TileMap};
 use emberreach_shared::path::find_path;
-use emberreach_shared::protocol::{ClientMsg, Combatant, CreatureState, PlayerState, ServerMsg};
+use emberreach_shared::protocol::{
+    ClientMsg, Combatant, CreatureState, Outfit, PlayerId, PlayerState, ServerMsg,
+};
 use emberreach_shared::skills::{Skill, xp_for_level};
 
 fn kind_of(id: &str) -> u16 {
@@ -196,6 +198,68 @@ fn equipment_rules_and_saving() {
             .map(String::as_str),
         Some("cinder_helm")
     );
+}
+
+/// The last outfit a client was told about for a player, if any.
+fn outfit_for(viewer: &Client, id: PlayerId) -> Option<Outfit> {
+    viewer.inbox.iter().rev().find_map(|msg| match msg {
+        ServerMsg::Outfit {
+            id: about,
+            outfit,
+        } if *about == id => Some(outfit.clone()),
+        ServerMsg::PlayerJoined {
+            id: about,
+            outfit,
+            ..
+        } if *about == id => Some(outfit.clone()),
+        _ => None,
+    })
+}
+
+/// Everyone watching sees what you wear, from helm to shield, the moment
+/// you put it on or take it off.
+#[test]
+fn others_see_each_others_gear() {
+    let mut w = World::new();
+    let a = w.create_with(
+        "Tin",
+        &[("cinder_helm", 1), ("cinder_shield", 1), ("ashfin", 1)],
+    );
+    let watcher = w.create("Beck");
+    let tin = w.clients[a].id.expect("Tin's id");
+    let watched = |w: &World| {
+        outfit_for(&w.clients[watcher], tin)
+            .map(|o| (o.head, o.off_hand))
+            .unwrap_or_default()
+    };
+    assert_eq!(watched(&w), (None, None), "nothing worn yet");
+
+    let helm = slot_of(&w.clients[a], "cinder_helm");
+    w.clients[a].send(ClientMsg::Equip { slot: helm });
+    w.run_until("the helm is seen", |w| {
+        watched(w).0.as_deref() == Some("cinder_helm")
+    });
+
+    let shield = slot_of(&w.clients[a], "cinder_shield");
+    w.clients[a].send(ClientMsg::Equip { slot: shield });
+    w.run_until("the shield is seen", |w| {
+        watched(w).1.as_deref() == Some("cinder_shield")
+    });
+
+    // Eating something has no visible slot: no outfit change follows.
+    let ashfin = slot_of(&w.clients[a], "ashfin");
+    w.clients[a].send(ClientMsg::Eat { slot: ashfin });
+    w.ticks(2);
+    assert_eq!(
+        watched(&w).1.as_deref(),
+        Some("cinder_shield"),
+        "eating doesn't change the outfit"
+    );
+
+    w.clients[a].send(ClientMsg::Unequip {
+        slot: EquipSlot::Head,
+    });
+    w.run_until("the helm comes off", |w| watched(w).0.is_none());
 }
 
 #[test]

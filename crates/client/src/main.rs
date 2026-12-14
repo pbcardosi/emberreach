@@ -80,7 +80,24 @@ fn parse_args() -> LoginForm {
             }
         }
     }
+    // Auto-connect only for an explicit command line, so a plain double
+    // click always shows the form. Then prefill whatever wasn't given.
     form.auto_connect = !form.name.is_empty() && !form.password.is_empty();
+    let remembered = session::load_remembered(&session::last_login_file());
+    if form.name.is_empty() {
+        form.name = remembered.name;
+    }
+    if std::env::var("EMBERREACH_PASSWORD").is_err() && form.password.is_empty() {
+        form.password = remembered.password;
+    }
+    if !remembered.server.is_empty()
+        && form.server == format!("127.0.0.1:{}", emberreach_shared::DEFAULT_PORT)
+    {
+        form.server = remembered.server;
+    }
+    if !form.create {
+        form.create = remembered.create;
+    }
     form
 }
 

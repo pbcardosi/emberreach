@@ -2,8 +2,9 @@
 //! building the world, and applying what the server reports.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io;
 use std::net::{SocketAddr, ToSocketAddrs};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
@@ -27,7 +28,7 @@ use emberreach_shared::quests::QuestLog;
 use crate::beasts::{Beast, BeastAssets, Health, spawn_beast};
 use crate::camera::CameraRig;
 use crate::effects::{self, EffectAssets, SPLAT_SECONDS, Splat};
-use crate::players::{AvatarAssets, ChatBubble, HeldWeapon, Motion, OutOfView, Worn, spawn_avatar};
+use crate::players::{AvatarAssets, ChatBubble, Held, Motion, OutOfView, Worn, spawn_avatar};
 use crate::terrain::tile_center;
 use crate::world::{NodeParts, show_node, spawn_world};
 use crate::{AppState, InWorld};
@@ -156,6 +157,52 @@ pub fn known_servers_file() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("known_servers"))
 }
 
+/// Where the login screen's remembered fields live, next to known_servers.
+pub fn last_login_file() -> PathBuf {
+    directories::ProjectDirs::from("", "", "Emberreach")
+        .map(|d| d.config_dir().join("last_login"))
+        .unwrap_or_else(|| PathBuf::from("last_login"))
+}
+
+/// The login screen's fields, as they were last used. Saved whenever a
+/// login is attempted, and shown again the next time. The password is
+/// saved as plain text: it's a game on your own machine, not a bank.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, PartialEq, Eq)]
+pub struct RememberedLogin {
+    pub name: String,
+    pub server: String,
+    pub password: String,
+    pub create: bool,
+}
+
+impl From<&LoginForm> for RememberedLogin {
+    fn from(form: &LoginForm) -> Self {
+        RememberedLogin {
+            name: form.name.clone(),
+            server: form.server.clone(),
+            password: form.password.clone(),
+            create: form.create,
+        }
+    }
+}
+
+/// Saves the form as typed, over whatever was remembered before.
+pub fn remember_login(form: &RememberedLogin, file: &Path) -> io::Result<()> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let text = ron::to_string(form).expect("in-memory serializable");
+    std::fs::write(file, text)
+}
+
+/// Loads what was saved; an absent file is just defaults.
+pub fn load_remembered(file: &Path) -> RememberedLogin {
+    std::fs::read_to_string(file)
+        .ok()
+        .and_then(|text| ron::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
 /// Starts logging in on a background thread; called by the login screen.
 pub fn start_login(form: &mut LoginForm, commands: &mut Commands, next: &mut NextState<AppState>) {
     form.error = None;
@@ -186,6 +233,8 @@ pub fn start_login(form: &mut LoginForm, commands: &mut Commands, next: &mut Nex
         password: form.password.clone(),
         create: form.create,
     };
+    // The screen shows these again next time, whatever happens to the login.
+    let _ = remember_login(&RememberedLogin::from(&*form), &last_login_file());
     let (tx, rx) = mpsc::channel();
     let spawned = std::thread::Builder::new()
         .name("login".into())
@@ -256,6 +305,7 @@ pub fn receive(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut motions: Query<(&mut Motion, &Transform, Has<OutOfView>)>,
+    helds: Query<&Held>,
 ) {
     let dt = time.delta_secs();
     let update = conn.net.update(Duration::from_secs_f32(dt));
@@ -342,7 +392,7 @@ pub fn receive(
                         beasts: &beast_assets,
                         effects: &effect_assets,
                     };
-                    apply(other, s, &mut commands, &assets, &mut rig, &mut motions);
+                    apply(other, s, &mut commands, &assets, &mut rig, &mut motions, &helds);
                 }
             }
         }
@@ -429,6 +479,7 @@ fn apply(
     spawners: &Spawners,
     rig: &mut CameraRig,
     motions: &mut Query<(&mut Motion, &Transform, Has<OutOfView>)>,
+    helds: &Query<&Held>,
 ) {
     let assets = spawners.avatars;
     match msg {
@@ -555,8 +606,23 @@ fn apply(
                         hp: p.hp,
                         max: p.max_hp,
                     },
-                    HeldWeapon(p.weapon),
                 ));
+                // The tool arm's prop only changes when the weapon or the
+                // node being worked really changes.
+                let tool = p
+                    .working_on
+                    .and_then(|node| session.nodes.get(&node))
+                    .and_then(|id| session.data.resource(id))
+                    .map(|node| node.skill);
+                let changed = match helds.get(entity) {
+                    Ok(h) => h.weapon != p.weapon || h.tool != tool,
+                    Err(_) => true,
+                };
+                if changed {
+                    commands
+                        .entity(entity)
+                        .insert(Held { weapon: p.weapon, tool });
+                }
                 if p.id == session.my_id {
                     rig.target = to;
                     session.hp = (p.hp, p.max_hp);
@@ -697,5 +763,32 @@ pub fn disconnect_on_exit(mut exit: MessageReader<AppExit>, conn: Option<ResMut<
     {
         conn.net.disconnect();
         let _ = conn.net.flush();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The login form's fields come back exactly as they were saved, and
+    /// a missing file is just an empty form.
+    #[test]
+    fn remembered_login_round_trips() {
+        let mut file = std::env::temp_dir();
+        file.push(format!("emberreach-last-login-{:#x}", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+
+        let before = RememberedLogin {
+            name: "paul".into(),
+            server: "127.0.0.1:5150".into(),
+            password: "s3cret".into(),
+            create: false,
+        };
+        remember_login(&before, &file).expect("saved");
+        assert_eq!(load_remembered(&file), before, "comes back unchanged");
+
+        assert_eq!(load_remembered(&file.with_extension("absent")), RememberedLogin::default());
+
+        std::fs::remove_file(&file).unwrap();
     }
 }

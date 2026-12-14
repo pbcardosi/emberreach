@@ -10,5 +10,7 @@ emberreach_shared = { path = "../shared" }
 bevy.workspace = true
 bevy_egui.workspace = true
 log.workspace = true
-# Where to keep the list of known server certificates.
+# Where to keep the list of known server certificates, and the remembered login.
 directories = "6"
+ron.workspace = true
+serde.workspace = true

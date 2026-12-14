@@ -2745,6 +2745,8 @@ dependencies = [
  "directories",
  "emberreach_shared",
  "log",
+ "ron",
+ "serde",
 ]
 
 [[package]]

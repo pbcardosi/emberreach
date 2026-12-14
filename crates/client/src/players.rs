@@ -14,6 +14,7 @@ use bevy::prelude::*;
 use emberreach_shared::TICK;
 use emberreach_shared::combat::Style;
 use emberreach_shared::protocol::{Outfit, PlayerId};
+use emberreach_shared::skills::Skill;
 
 use crate::palette;
 
@@ -89,14 +90,23 @@ pub struct ChatBubble {
     pub remaining: f32,
 }
 
-/// The weapon an avatar is holding, by style. Changing it swaps the prop in
-/// the avatar's hand.
+/// What an avatar's tool arm holds: the weapon being wielded, or the
+/// gathering tool being swung. Only written again when it truly differs, so
+/// a change here is meaningful for prop swapping.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Default)]
-pub struct HeldWeapon(pub Option<Style>);
+pub struct Held {
+    pub weapon: Option<Style>,
+    /// The skill of the node being worked, if any.
+    pub tool: Option<Skill>,
+}
 
 /// The prop in an avatar's hand.
 #[derive(Component)]
 pub struct WeaponProp;
+
+/// The prop swung while gathering.
+#[derive(Component)]
+pub struct ToolProp;
 
 /// The gear an avatar is wearing: what's on the head, torso and legs, and
 /// what the off hand holds. Changing it swaps those meshes.
@@ -142,6 +152,8 @@ pub struct AvatarAssets {
     cinder: Handle<StandardMaterial>,
     /// Dark embersteel with a warm glow, for the top tier of armour.
     embersteel: Handle<StandardMaterial>,
+    /// Volcanic rock, for pick heads.
+    stone: Handle<StandardMaterial>,
     faces: crate::faces::FaceAssets,
 }
 
@@ -278,13 +290,40 @@ const HAIR_LONG: [Ring; 7] = [
     ring(0.26, 0.024, 0.024, 0.03),
 ];
 
-/// A closed helm: a dome over the hair, open across the face.
-const HELM: [Ring; 5] = [
-    ring(0.06, 0.082, 0.03, 0.1),
-    ring(0.14, 0.098, 0.055, 0.11),
-    ring(0.18, 0.094, 0.056, 0.104),
-    ring(0.225, 0.072, 0.042, 0.082),
-    ring(0.26, 0.028, 0.018, 0.024),
+/// A trojan-style helm: a brow band jutting over the eyes, open gaze and
+/// mouth, cheek plates hanging from the rim over the jaw, and a crest
+/// ridge running front-to-back above the crown (head to 0.245, long hair
+/// to 0.26, dome to 0.292).
+const HELM: [Ring; 7] = [
+    ring(0.055, 0.108, 0.04, 0.116),
+    ring(0.1, 0.106, 0.05, 0.12),
+    ring(0.15, 0.102, 0.112, 0.116),
+    ring(0.19, 0.096, 0.118, 0.108),
+    ring(0.235, 0.08, 0.075, 0.09),
+    ring(0.27, 0.052, 0.03, 0.05),
+    ring(0.292, 0.018, 0.01, 0.014),
+];
+
+/// The cheek plates: thin boxes tilted to hang beside the mouth, clear of
+/// the eyes above and the chin below.
+const CHEEK_L: Vec3 = Vec3::new(0.072, 0.04, 0.052);
+const CHEEK_R: Vec3 = Vec3::new(-0.072, 0.04, 0.052);
+const CHEEK_SCALE: Vec3 = Vec3::new(0.036, 0.104, 0.012);
+const CHEEK_TILT: f32 = 0.55;
+
+/// The crest ridge, front to back along the centre line, each segment
+/// rising a little above the dome on its way over.
+const CREST: [Vec3; 4] = [
+    Vec3::new(0.0, 0.195, 0.095),
+    Vec3::new(0.0, 0.255, 0.04),
+    Vec3::new(0.0, 0.285, -0.02),
+    Vec3::new(0.0, 0.24, -0.11),
+];
+const CREST_SCALE: [Vec3; 4] = [
+    Vec3::new(0.02, 0.05, 0.055),
+    Vec3::new(0.02, 0.06, 0.06),
+    Vec3::new(0.02, 0.055, 0.06),
+    Vec3::new(0.02, 0.04, 0.05),
 ];
 
 /// A chest plate over the tunic, out to the shoulders.
@@ -446,6 +485,7 @@ impl FromWorld for AvatarAssets {
             buckle: matte(palette::BRASS),
             cinder,
             embersteel,
+            stone: matte(palette::BASALT),
             faces,
         }
     }
@@ -653,13 +693,15 @@ pub fn tick_bubbles(
     }
 }
 
-/// Swaps the prop in an avatar's right hand when the weapon style changes.
+/// Swaps what the tool arm holds — the weapon being wielded, or the
+/// gathering tool swung at a node — whenever `Held` truly changes.
 pub fn sync_weapons(
     mut commands: Commands,
     assets: Res<AvatarAssets>,
-    avatars: Query<(&HeldWeapon, &Children), Changed<HeldWeapon>>,
+    avatars: Query<(&Held, &Children), Changed<Held>>,
     limbs: Query<(&Limb, Option<&Children>)>,
     props: Query<(), With<WeaponProp>>,
+    tools: Query<(), With<ToolProp>>,
 ) {
     for (held, children) in &avatars {
         for child in children.iter() {
@@ -669,56 +711,95 @@ pub fn sync_weapons(
             if !limb.tool_arm {
                 continue;
             }
+            // One thing at a time in the tool arm: clear both kinds.
             for c in limb_children.into_iter().flatten() {
-                if props.contains(*c) {
+                if props.contains(*c) || tools.contains(*c) {
                     commands.entity(*c).despawn();
                 }
             }
-            let Some(style) = held.0 else {
-                continue;
-            };
-            let part = |mat: &Handle<StandardMaterial>, at: Vec3, size: Vec3, tilt: f32| {
-                (
-                    Mesh3d(assets.cube.clone()),
-                    MeshMaterial3d(mat.clone()),
-                    Transform::from_translation(at)
-                        .with_rotation(Quat::from_rotation_x(tilt))
-                        .with_scale(size),
-                    WeaponProp,
-                )
-            };
-            commands.entity(child).with_children(|hand| match style {
-                Style::Blade => {
-                    hand.spawn(part(
-                        &assets.metal,
-                        Vec3::new(0.0, -0.58, 0.24),
-                        Vec3::new(0.04, 0.08, 0.5),
-                        0.0,
-                    ));
+            let mut hand = commands.entity(child);
+            match held.tool {
+                // Swinging at a node: the gathering tool for that skill.
+                Some(working) => {
+                    let make =
+                        |mat: &Handle<StandardMaterial>, at: Vec3, size: Vec3, tilt: f32| {
+                            (
+                                Mesh3d(assets.cube.clone()),
+                                MeshMaterial3d(mat.clone()),
+                                Transform::from_translation(at)
+                                    .with_rotation(Quat::from_rotation_x(tilt))
+                                    .with_scale(size),
+                                ToolProp,
+                            )
+                        };
+                    hand.with_children(|h| match working {
+                        Skill::Delving => {
+                            h.spawn(make(&assets.wood, Vec3::new(0.0, -0.56, 0.2), Vec3::new(0.028, 0.045, 0.4), 0.0));
+                            h.spawn(make(&assets.stone, Vec3::new(0.0, -0.46, 0.34), Vec3::new(0.04, 0.05, 0.14), -0.2));
+                        }
+                        Skill::Timbering => {
+                            h.spawn(make(&assets.wood, Vec3::new(0.0, -0.56, 0.16), Vec3::new(0.025, 0.03, 0.34), 0.0));
+                            h.spawn(make(&assets.metal, Vec3::new(0.0, -0.42, 0.27), Vec3::new(0.055, 0.095, 0.035), 0.0));
+                        }
+                        Skill::Angling => {
+                            h.spawn(make(&assets.wood, Vec3::new(0.0, -0.54, 0.3), Vec3::new(0.022, 0.028, 0.64), 0.0));
+                        }
+                        Skill::Gleaning => {
+                            h.spawn(make(&assets.wood, Vec3::new(0.0, -0.57, 0.18), Vec3::new(0.02, 0.03, 0.16), 0.0));
+                            h.spawn(make(&assets.metal, Vec3::new(0.0, -0.46, 0.27), Vec3::new(0.012, 0.16, 0.03), 0.6));
+                        }
+                        _ => {}
+                    });
                 }
-                Style::Fletch => {
-                    hand.spawn(part(
-                        &assets.wood,
-                        Vec3::new(0.0, -0.56, 0.1),
-                        Vec3::new(0.04, 0.75, 0.05),
-                        0.0,
-                    ));
+                // Standing around or fighting: the weapon being wielded.
+                None => {
+                    let Some(style) = held.weapon else {
+                        continue;
+                    };
+                    let prop = |mat: &Handle<StandardMaterial>, at: Vec3, size: Vec3, tilt: f32| {
+                        (
+                            Mesh3d(assets.cube.clone()),
+                            MeshMaterial3d(mat.clone()),
+                            Transform::from_translation(at)
+                                .with_rotation(Quat::from_rotation_x(tilt))
+                                .with_scale(size),
+                            WeaponProp,
+                        )
+                    };
+                    hand.with_children(|h| match style {
+                        Style::Blade => {
+                            h.spawn(prop(
+                                &assets.metal,
+                                Vec3::new(0.0, -0.58, 0.24),
+                                Vec3::new(0.04, 0.08, 0.5),
+                                0.0,
+                            ));
+                        }
+                        Style::Fletch => {
+                            h.spawn(prop(
+                                &assets.wood,
+                                Vec3::new(0.0, -0.56, 0.1),
+                                Vec3::new(0.04, 0.75, 0.05),
+                                0.0,
+                            ));
+                        }
+                        Style::Ember => {
+                            h.spawn(prop(
+                                &assets.wood,
+                                Vec3::new(0.0, -0.58, 0.17),
+                                Vec3::new(0.035, 0.035, 0.32),
+                                0.0,
+                            ));
+                            h.spawn(prop(
+                                &assets.spark,
+                                Vec3::new(0.0, -0.58, 0.35),
+                                Vec3::splat(0.07),
+                                0.0,
+                            ));
+                        }
+                    });
                 }
-                Style::Ember => {
-                    hand.spawn(part(
-                        &assets.wood,
-                        Vec3::new(0.0, -0.58, 0.17),
-                        Vec3::new(0.035, 0.035, 0.32),
-                        0.0,
-                    ));
-                    hand.spawn(part(
-                        &assets.spark,
-                        Vec3::new(0.0, -0.58, 0.35),
-                        Vec3::splat(0.07),
-                        0.0,
-                    ));
-                }
-            });
+            }
         }
     }
 }
@@ -776,10 +857,27 @@ pub fn sync_gear(
             commands.entity(root).with_children(|body| {
                 body.spawn((
                     Mesh3d(assets.shapes.helm.clone()),
-                    MeshMaterial3d(mat),
+                    MeshMaterial3d(mat.clone()),
                     Transform::from_xyz(0.0, HEAD_Y, 0.0),
                     GearProp,
                 ));
+                let mut piece = |at: Vec3, scale: Vec3, rot: f32| {
+                    body.spawn((
+                        Mesh3d(assets.cube.clone()),
+                        MeshMaterial3d(mat.clone()),
+                        Transform::from_translation(Vec3::new(0.0, HEAD_Y, 0.0) + at)
+                            .with_rotation(Quat::from_rotation_y(rot))
+                            .with_scale(scale),
+                        GearProp,
+                    ));
+                };
+                // The cheek plates, one hanging each side of the mouth.
+                piece(CHEEK_L, CHEEK_SCALE, -CHEEK_TILT);
+                piece(CHEEK_R, CHEEK_SCALE, CHEEK_TILT);
+                // And the crest ridge, over the crown.
+                for i in 0..CREST.len() {
+                    piece(CREST[i], CREST_SCALE[i], 0.0);
+                }
             });
         }
         if let Some(item) = worn.0.body.as_deref() {
@@ -941,14 +1039,18 @@ mod tests {
     fn the_helm_sits_over_the_hair() {
         // The helm's widest ring clears the long hair's widest ring, so it
         // reads as worn over the hair, and its top ring closes above the
-        // crown instead of floating.
+        // crown instead of floating. It covers well down the head, not just
+        // a cap on top.
         let hair_widest = HAIR_LONG.iter().map(|r| r.x).fold(f32::MIN, f32::max);
         let helm_widest = HELM.iter().map(|r| r.x).fold(f32::MIN, f32::max);
-        assert!(helm_widest > hair_widest, "{helm_widest} vs {hair_widest}");
+        assert!(helm_widest >= hair_widest, "{helm_widest} vs {hair_widest}");
+        assert!(helm_widest - hair_widest >= 0.0f32, "not skin-tight");
+        let lowest = HELM.first().unwrap().y;
+        assert_eq!(lowest, 0.055, "past the brow, most of the way down");
         assert_eq!(
             HELM.last().map(|r| (r.y, r.x)),
-            Some((0.26, 0.028)),
-            "the top closes to a point above the head"
+            Some((0.292, 0.018)),
+            "the top closes well above the hair's 0.26 tip"
         );
         assert_eq!(HEAD.last().map(|r| r.y), Some(0.245), "the head's crown");
     }

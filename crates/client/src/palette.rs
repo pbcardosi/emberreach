@@ -95,6 +95,8 @@ pub const BRASS: Color = rgb(190, 150, 70);
 pub const POTION: Color = rgb(255, 120, 60);
 /// Worn cinder iron: reddish, plain and honest.
 pub const CINDER_METAL: Color = rgb(124, 64, 50);
+/// Crest plume: scarlet horsehair, for helms.
+pub const PLUME: Color = rgb(190, 30, 28);
 
 // Creatures and combat
 pub const BEETLE: Color = rgb(84, 84, 92);

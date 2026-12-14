@@ -85,6 +85,8 @@
      equip: Some((slot: OffHand, defence: 6))),
     (id: "embersteel_body", name: "Embersteel hauberk", examine: "Light as cloth, warm as a hearth.", value: 260,
      equip: Some((slot: Body, defence: 16, level: 25))),
+    (id: "embersteel_helm", name: "Embersteel helm", examine: "A war chief's crown, plume and all.", value: 340,
+     equip: Some((slot: Head, defence: 14, level: 25))),
     (id: "ember_ring", name: "Ember ring", examine: "A band of glass with a coal caught inside.", value: 150,
      equip: Some((slot: Ring, attack: 3, strength: 3))),
 

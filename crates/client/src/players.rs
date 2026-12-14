@@ -154,6 +154,8 @@ pub struct AvatarAssets {
     embersteel: Handle<StandardMaterial>,
     /// Volcanic rock, for pick heads.
     stone: Handle<StandardMaterial>,
+    /// Scarlet horsehair, for the plume of the war chiefs' helm.
+    plume_mat: Handle<StandardMaterial>,
     faces: crate::faces::FaceAssets,
 }
 
@@ -175,6 +177,9 @@ struct Shapes {
     helm: Handle<Mesh>,
     hauberk: Handle<Mesh>,
     greave: Handle<Mesh>,
+    cheek: Handle<Mesh>,
+    fin: Handle<Mesh>,
+    plume: Handle<Mesh>,
 }
 
 /// One cross-section of a lofted shape: at height `y`, `x` wide either
@@ -304,27 +309,39 @@ const HELM: [Ring; 7] = [
     ring(0.292, 0.018, 0.01, 0.014),
 ];
 
-/// The cheek plates: thin boxes tilted to hang beside the mouth, clear of
-/// the eyes above and the chin below.
-const CHEEK_L: Vec3 = Vec3::new(0.072, 0.04, 0.052);
-const CHEEK_R: Vec3 = Vec3::new(-0.072, 0.04, 0.052);
-const CHEEK_SCALE: Vec3 = Vec3::new(0.036, 0.104, 0.012);
-const CHEEK_TILT: f32 = 0.55;
+/// The cheek guard: a curved blade from chin to cheekbone, thin enough to
+/// hug the face's side.
+const CHEEK: [Ring; 5] = [
+    ring(-0.055, 0.008, 0.03, 0.0),
+    ring(0.0, 0.012, 0.052, 0.006),
+    ring(0.06, 0.015, 0.06, 0.012),
+    ring(0.12, 0.014, 0.062, 0.014),
+    ring(0.155, 0.01, 0.05, 0.014),
+];
+/// Where the cheek blades hang, and how they swing to face the cheek.
+const CHEEK_L: Vec3 = Vec3::new(0.052, HEAD_Y, 0.058);
+const CHEEK_R: Vec3 = Vec3::new(-0.052, HEAD_Y, 0.058);
+const CHEEK_TILT: f32 = 0.5;
 
-/// The crest ridge, front to back along the centre line, each segment
-/// rising a little above the dome on its way over.
-const CREST: [Vec3; 4] = [
-    Vec3::new(0.0, 0.195, 0.095),
-    Vec3::new(0.0, 0.255, 0.04),
-    Vec3::new(0.0, 0.285, -0.02),
-    Vec3::new(0.0, 0.24, -0.11),
+/// The brow fin: a flat plate arching from the nape over the crown to a
+/// lip standing out over the brow.
+const FIN: [Ring; 5] = [
+    ring(-0.05, 0.01, 0.02, 0.02),
+    ring(0.05, 0.012, 0.05, 0.03),
+    ring(0.12, 0.013, 0.085, 0.04),
+    ring(0.19, 0.012, 0.095, 0.035),
+    ring(0.245, 0.009, 0.05, 0.028),
 ];
-const CREST_SCALE: [Vec3; 4] = [
-    Vec3::new(0.02, 0.05, 0.055),
-    Vec3::new(0.02, 0.06, 0.06),
-    Vec3::new(0.02, 0.055, 0.06),
-    Vec3::new(0.02, 0.04, 0.05),
+const FIN_AT: Vec3 = Vec3::new(0.0, HEAD_Y + 0.115, -0.065);
+
+/// The plume comb: a rounded scarlet ridge riding just above the fin.
+const PLUME: [Ring; 4] = [
+    ring(-0.04, 0.016, 0.14, 0.0),
+    ring(0.04, 0.019, 0.25, 0.015),
+    ring(0.13, 0.019, 0.3, 0.02),
+    ring(0.2, 0.017, 0.22, 0.02),
 ];
+const PLUME_AT: Vec3 = Vec3::new(0.0, HEAD_Y + 0.11, -0.055);
 
 /// A chest plate over the tunic, out to the shoulders.
 const HAUBERK: [Ring; 6] = [
@@ -437,6 +454,11 @@ impl FromWorld for AvatarAssets {
             helm: meshes.add(loft(&HELM)),
             hauberk: meshes.add(loft(&HAUBERK)),
             greave: meshes.add(loft(&GREAVE)),
+            cheek: meshes.add(loft(&CHEEK)),
+            // The fin and plume are built standing up along their own Y,
+            // then lie front-to-back on the head once rotated at spawn.
+            fin: meshes.add(loft(&FIN)),
+            plume: meshes.add(loft(&PLUME)),
         };
         let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
         let metal = materials.add(StandardMaterial {
@@ -486,6 +508,7 @@ impl FromWorld for AvatarAssets {
             cinder,
             embersteel,
             stone: matte(palette::BASALT),
+            plume_mat: matte(palette::PLUME),
             faces,
         }
     }
@@ -509,6 +532,8 @@ const HIP: Vec3 = Vec3::new(0.085, 0.92, 0.0);
 const SHOULDER: Vec3 = Vec3::new(0.19, 1.275, 0.0);
 /// The resting bend of the elbow (forearms a little forwards).
 const ELBOW_BEND: f32 = -0.2;
+/// A quarter turn, for the fin and plume lying along the head.
+const QUARTER: f32 = std::f32::consts::FRAC_PI_2;
 
 /// Spawns an avatar facing +Z (its right is -X).
 pub fn spawn_avatar(
@@ -734,8 +759,12 @@ pub fn sync_weapons(
                         };
                     hand.with_children(|h| match working {
                         Skill::Delving => {
-                            h.spawn(make(&assets.wood, Vec3::new(0.0, -0.56, 0.2), Vec3::new(0.028, 0.045, 0.4), 0.0));
-                            h.spawn(make(&assets.stone, Vec3::new(0.0, -0.46, 0.34), Vec3::new(0.04, 0.05, 0.14), -0.2));
+                            // A proper pick: long haft, heavy cross head, two
+                            // drooping prongs at its ends.
+                            h.spawn(make(&assets.wood, Vec3::new(0.0, -0.52, 0.24), Vec3::new(0.024, 0.035, 0.46), 0.35));
+                            h.spawn(make(&assets.stone, Vec3::new(0.0, -0.36, 0.4), Vec3::new(0.13, 0.045, 0.07), 0.35));
+                            h.spawn(make(&assets.stone, Vec3::new(-0.075, -0.33, 0.43), Vec3::new(0.06, 0.035, 0.055), 0.35));
+                            h.spawn(make(&assets.stone, Vec3::new(0.075, -0.39, 0.37), Vec3::new(0.06, 0.035, 0.055), 0.35));
                         }
                         Skill::Timbering => {
                             h.spawn(make(&assets.wood, Vec3::new(0.0, -0.56, 0.16), Vec3::new(0.025, 0.03, 0.34), 0.0));
@@ -854,6 +883,7 @@ pub fn sync_gear(
         }
         if let Some(item) = worn.0.head.as_deref() {
             let mat = gear_material(&assets, item);
+            let top_tier = item.starts_with("embersteel");
             commands.entity(root).with_children(|body| {
                 body.spawn((
                     Mesh3d(assets.shapes.helm.clone()),
@@ -861,22 +891,33 @@ pub fn sync_gear(
                     Transform::from_xyz(0.0, HEAD_Y, 0.0),
                     GearProp,
                 ));
-                let mut piece = |at: Vec3, scale: Vec3, rot: f32| {
+                // The cheek guards, one blade hanging each side.
+                for (at, tilt) in [(&CHEEK_L, -CHEEK_TILT), (&CHEEK_R, CHEEK_TILT)] {
                     body.spawn((
-                        Mesh3d(assets.cube.clone()),
+                        Mesh3d(assets.shapes.cheek.clone()),
                         MeshMaterial3d(mat.clone()),
-                        Transform::from_translation(Vec3::new(0.0, HEAD_Y, 0.0) + at)
-                            .with_rotation(Quat::from_rotation_y(rot))
-                            .with_scale(scale),
+                        Transform::from_translation(*at)
+                            .with_rotation(Quat::from_rotation_y(tilt)),
                         GearProp,
                     ));
-                };
-                // The cheek plates, one hanging each side of the mouth.
-                piece(CHEEK_L, CHEEK_SCALE, -CHEEK_TILT);
-                piece(CHEEK_R, CHEEK_SCALE, CHEEK_TILT);
-                // And the crest ridge, over the crown.
-                for i in 0..CREST.len() {
-                    piece(CREST[i], CREST_SCALE[i], 0.0);
+                }
+                // The brow fin, arched from the nape over the crown.
+                body.spawn((
+                    Mesh3d(assets.shapes.fin.clone()),
+                    MeshMaterial3d(mat),
+                    Transform::from_translation(FIN_AT)
+                        .with_rotation(Quat::from_rotation_x(QUARTER)),
+                    GearProp,
+                ));
+                // The plume crowns only the war chiefs' tier.
+                if top_tier {
+                    body.spawn((
+                        Mesh3d(assets.shapes.plume.clone()),
+                        MeshMaterial3d(assets.plume_mat.clone()),
+                        Transform::from_translation(PLUME_AT)
+                            .with_rotation(Quat::from_rotation_x(QUARTER)),
+                        GearProp,
+                    ));
                 }
             });
         }

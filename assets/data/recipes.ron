@@ -39,6 +39,8 @@
      inputs: [("embersteel_bar", 2)], output: ("embersteel_sword", 1)),
     (id: "embersteel_body", name: "Embersteel hauberk", station: Anvil, skill: Forging, level: 45, xp: 330, ticks: 8,
      inputs: [("embersteel_bar", 3)], output: ("embersteel_body", 1)),
+    (id: "embersteel_helm", name: "Embersteel helm", station: Anvil, skill: Forging, level: 40, xp: 220, ticks: 8,
+     inputs: [("embersteel_bar", 2), ("cinder_helm", 1)], output: ("embersteel_helm", 1)),
 
     // Hearth
     (id: "cook_ashfin", name: "Ashfin", station: Hearth, skill: Hearthcraft, level: 1, xp: 30, ticks: 4,

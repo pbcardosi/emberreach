@@ -1,0 +1,35 @@
+// Creatures. `level` is a guide for players; the fight uses the stats.
+// `attack` sets accuracy, `strength` the biggest hit, `defence` how hard it
+// is to hit. `speed` is ticks between attacks (0.5 s each), `range` its
+// reach in tiles. `aggro` > 0 makes it attack players who come that close.
+// `min_distance` keeps it at least that many tiles from the town centre, so
+// the dangerous ones live further out; `max_distance` keeps beginners' prey
+// close. Aggressive creatures also keep their aggro radius plus 6 tiles from
+// passive creatures' homes and from the three nearest level-1 nodes of each
+// kind, so beginners can gather and hunt in peace.
+// Each kill rolls one `loot` entry by weight; an entry with no item drops nothing.
+[
+    (id: "ash_beetle", name: "Ash beetle",
+     examine: "A grey beetle the size of a dog. It isn't looking for trouble.",
+     level: 3, hp: 8, style: Blade, attack: 3, strength: 2, defence: 2, speed: 5,
+     habitat: Forest, max_distance: 17, count: 6, respawn_ticks: 30,
+     loot: [(weight: 40, item: Some("embers"), min: 1, max: 4), (weight: 30, item: Some("beetle_shell")), (weight: 30)]),
+    (id: "marsh_lurker", name: "Marsh lurker",
+     examine: "A grey-green hunch in the shallows, all mouth and patience.",
+     level: 8, hp: 16, style: Blade, attack: 8, strength: 6, defence: 6, speed: 5, aggro: 3,
+     habitat: Shore, min_distance: 14, count: 8, respawn_ticks: 40,
+     loot: [(weight: 40, item: Some("embers"), min: 3, max: 10), (weight: 20, item: Some("raw_ashfin")),
+            (weight: 15, item: Some("saltwort")), (weight: 25)]),
+    (id: "cinder_imp", name: "Cinder imp",
+     examine: "A cackling scrap of living flame. It throws itself, in pieces.",
+     level: 14, hp: 20, style: Ember, attack: 14, strength: 10, defence: 8, speed: 5, range: 4, aggro: 4,
+     habitat: LavaSide, min_distance: 18, count: 3, respawn_ticks: 50,
+     loot: [(weight: 50, item: Some("embers"), min: 5, max: 15), (weight: 30, item: Some("cinderstone"), min: 1, max: 2),
+            (weight: 2, item: Some("ember_ring")), (weight: 18)]),
+    (id: "glass_stalker", name: "Glass stalker",
+     examine: "Long-legged and clear as ice. It spits splinters of itself.",
+     level: 22, hp: 34, style: Fletch, attack: 22, strength: 16, defence: 18, speed: 6, range: 5, aggro: 5,
+     habitat: Outcrops, min_distance: 18, count: 1, respawn_ticks: 60,
+     loot: [(weight: 45, item: Some("embers"), min: 10, max: 30), (weight: 30, item: Some("obsidian_shard"), min: 1, max: 3),
+            (weight: 20, item: Some("glass_spine")), (weight: 5, item: Some("glass_sword"))]),
+]

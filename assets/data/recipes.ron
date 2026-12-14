@@ -1,0 +1,59 @@
+// Things you make at Cinderhold's workstations.
+//
+// Each attempt takes `ticks` server ticks (0.5 s each), uses up `inputs`
+// and gives `output` and `xp`. A recipe with `fail` can go wrong: the
+// chance is `base` at the recipe's level, less `per_level` for each level
+// above it; a failure gives `fail.item` (if any) and `fail.xp`.
+[
+    // Forge
+    (id: "smelt_cinder_bar", name: "Cinder bar", station: Forge, skill: Forging, level: 1, xp: 15, ticks: 4,
+     inputs: [("cinderstone", 1)], output: ("cinder_bar", 1)),
+    (id: "smelt_embersteel_bar", name: "Embersteel bar", station: Forge, skill: Forging, level: 30, xp: 60, ticks: 5,
+     inputs: [("embersteel_ore", 1), ("cinderstone", 1)], output: ("embersteel_bar", 1)),
+
+    // Anvil
+    (id: "cinder_nails", name: "Cinder nails (8)", station: Anvil, skill: Forging, level: 1, xp: 20, ticks: 4,
+     inputs: [("cinder_bar", 1)], output: ("cinder_nails", 8)),
+    (id: "glass_pick", name: "Glass pick", station: Anvil, skill: Forging, level: 15, xp: 80, ticks: 6,
+     inputs: [("cinder_bar", 1), ("obsidian_shard", 2)], output: ("glass_pick", 1)),
+    (id: "glass_hatchet", name: "Glass hatchet", station: Anvil, skill: Forging, level: 15, xp: 80, ticks: 6,
+     inputs: [("cinder_bar", 1), ("obsidian_shard", 2)], output: ("glass_hatchet", 1)),
+    (id: "embersteel_pick", name: "Embersteel pick", station: Anvil, skill: Forging, level: 35, xp: 200, ticks: 8,
+     inputs: [("embersteel_bar", 2), ("ashwood_logs", 1)], output: ("embersteel_pick", 1)),
+    (id: "embersteel_hatchet", name: "Embersteel hatchet", station: Anvil, skill: Forging, level: 35, xp: 200, ticks: 8,
+     inputs: [("embersteel_bar", 2), ("ashwood_logs", 1)], output: ("embersteel_hatchet", 1)),
+
+    (id: "cinder_helm", name: "Cinder helm", station: Anvil, skill: Forging, level: 3, xp: 20, ticks: 5,
+     inputs: [("cinder_bar", 1)], output: ("cinder_helm", 1)),
+    (id: "cinder_sword", name: "Cinder sword", station: Anvil, skill: Forging, level: 5, xp: 40, ticks: 5,
+     inputs: [("cinder_bar", 2)], output: ("cinder_sword", 1)),
+    (id: "cinder_legs", name: "Cinder greaves", station: Anvil, skill: Forging, level: 8, xp: 40, ticks: 5,
+     inputs: [("cinder_bar", 2)], output: ("cinder_legs", 1)),
+    (id: "cinder_shield", name: "Cinder shield", station: Anvil, skill: Forging, level: 10, xp: 40, ticks: 5,
+     inputs: [("cinder_bar", 2)], output: ("cinder_shield", 1)),
+    (id: "cinder_body", name: "Cinder hauberk", station: Anvil, skill: Forging, level: 12, xp: 60, ticks: 6,
+     inputs: [("cinder_bar", 3)], output: ("cinder_body", 1)),
+    (id: "glass_sword", name: "Glass sword", station: Anvil, skill: Forging, level: 18, xp: 110, ticks: 6,
+     inputs: [("cinder_bar", 1), ("obsidian_shard", 3)], output: ("glass_sword", 1)),
+    (id: "embersteel_sword", name: "Embersteel sword", station: Anvil, skill: Forging, level: 40, xp: 220, ticks: 8,
+     inputs: [("embersteel_bar", 2)], output: ("embersteel_sword", 1)),
+    (id: "embersteel_body", name: "Embersteel hauberk", station: Anvil, skill: Forging, level: 45, xp: 330, ticks: 8,
+     inputs: [("embersteel_bar", 3)], output: ("embersteel_body", 1)),
+
+    // Hearth
+    (id: "cook_ashfin", name: "Ashfin", station: Hearth, skill: Hearthcraft, level: 1, xp: 30, ticks: 4,
+     inputs: [("raw_ashfin", 1)], output: ("ashfin", 1),
+     fail: Some((base: 0.45, per_level: 0.03, item: Some("burnt_fish")))),
+    (id: "cook_glowgill", name: "Glowgill", station: Hearth, skill: Hearthcraft, level: 25, xp: 70, ticks: 5,
+     inputs: [("raw_glowgill", 1)], output: ("glowgill", 1),
+     fail: Some((base: 0.4, per_level: 0.02, item: Some("burnt_fish")))),
+
+    // Alchemy bench
+    (id: "warming_draught", name: "Warming draught", station: AlchemyBench, skill: Alchemy, level: 1, xp: 25, ticks: 4,
+     inputs: [("emberleaf", 1), ("vial", 1)], output: ("warming_draught", 1)),
+    (id: "brine_tonic", name: "Brine tonic", station: AlchemyBench, skill: Alchemy, level: 12, xp: 55, ticks: 5,
+     inputs: [("saltwort", 2), ("vial", 1)], output: ("brine_tonic", 1),
+     fail: Some((base: 0.25, per_level: 0.02, xp: 5))),
+    (id: "glowing_staff", name: "Glowing staff", station: AlchemyBench, skill: Alchemy, level: 20, xp: 150, ticks: 6,
+     inputs: [("emberwood_logs", 1), ("embersteel_ore", 1)], output: ("glowing_staff", 1)),
+]

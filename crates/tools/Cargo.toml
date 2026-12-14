@@ -1,0 +1,10 @@
+[package]
+name = "emberreach_tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+emberreach_shared = { path = "../shared" }
+renet_netcode.workspace = true

@@ -1,0 +1,15 @@
+# Settings for load testing with `emberreach_tools bots`. Every bot logs in
+# from the same address, so the per-address limits are raised, and there's
+# room for 100 bots plus a few real players. Don't use this for a public
+# server: the limits are there to slow down password guessing.
+#
+#   cargo run --release -p emberreach_server -- --config loadtest.toml
+#   cargo run --release -p emberreach_tools -- bots --count 100 --seconds 300
+
+bind = "127.0.0.1:5150"
+max_players = 128
+database = "loadtest.db"
+motd = "Load test in progress."
+login_failures_per_minute = 1000
+accounts_per_hour = 1000
+autosave_seconds = 60

@@ -1,0 +1,16 @@
+[package]
+name = "emberreach_shared"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+postcard.workspace = true
+renet.workspace = true
+renet_netcode.workspace = true
+log.workspace = true
+rustls.workspace = true
+sha2.workspace = true
+ron.workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "emberreach_client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+emberreach_shared = { path = "../shared" }
+bevy.workspace = true
+bevy_egui.workspace = true
+log.workspace = true
+# Where to keep the list of known server certificates.
+directories = "6"

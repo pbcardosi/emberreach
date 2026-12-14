@@ -1,0 +1,31 @@
+// Quests. Each step is one of:
+//   Talk(npc: ...)                         finished in that character's dialogue
+//   Deliver(npc: ..., item: ..., qty: ...) handed over in their dialogue
+//   Kill(creature: ..., count: ...)        counts on its own
+// `npc` is a shop id ("provisions", "smithy") or an npc id ("wend").
+// Rewards are given when the last step is done.
+[
+    (id: "kindling", name: "Kindling for the Hearth",
+     summary: "Ida's cookfire is running low, and she needs good dry wood.",
+     steps: [
+        (goal: Deliver(npc: "provisions", item: "ashwood_logs", qty: 5), hint: "Bring Ida 5 ashwood logs."),
+     ],
+     rewards: (items: [("embers", 30), ("ashfin", 3)], xp: [(Timbering, 250)])),
+
+    (id: "bars", name: "Bars for Brannoc",
+     summary: "Brannoc has more orders than hands, and he'll pay in iron for cinder bars.",
+     steps: [
+        (goal: Deliver(npc: "smithy", item: "cinder_bar", qty: 3),
+         hint: "Smelt 3 cinder bars at the forge and bring them to Brannoc."),
+     ],
+     rewards: (items: [("cinder_helm", 1), ("embers", 20)], xp: [(Forging, 300)])),
+
+    (id: "beetles", name: "Beetles in the Ashwood",
+     summary: "Old Wend says the ash beetles are chewing the young trees.",
+     steps: [
+        (goal: Talk(npc: "wend"), hint: "Tell Old Wend you'll deal with the beetles."),
+        (goal: Kill(creature: "ash_beetle", count: 4), hint: "Defeat 4 ash beetles in the ashwood."),
+        (goal: Talk(npc: "wend"), hint: "Tell Old Wend the beetles are dealt with."),
+     ],
+     rewards: (items: [("warming_draught", 2), ("embers", 60)], xp: [(Vigor, 400)])),
+]

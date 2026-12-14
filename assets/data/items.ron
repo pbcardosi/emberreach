@@ -1,0 +1,94 @@
+// Every item in the game. `id` is permanent: it's stored in saves, so never
+// rename one. `value` is what shops sell it for, in embers (they buy at 2/5
+// of that); 0 means shops won't take it. `tool` makes it usable for a
+// gathering skill.
+[
+    // Currency
+    (id: "embers", name: "Embers", examine: "Little glass beads with a glow inside. Cinderhold's money.",
+     stackable: true),
+
+    // Tools
+    (id: "flint_pick", name: "Flint pick", examine: "A chipped flint head lashed to an ashwood haft.",
+     value: 8, tool: Some((skill: Delving, tier: 1, level: 1))),
+    (id: "glass_pick", name: "Glass pick", examine: "Obsidian, knapped to a wicked edge. Don't drop it.",
+     value: 60, tool: Some((skill: Delving, tier: 2, level: 15))),
+    (id: "embersteel_pick", name: "Embersteel pick", examine: "It hums faintly when it bites stone.",
+     value: 220, tool: Some((skill: Delving, tier: 3, level: 30))),
+    (id: "flint_hatchet", name: "Flint hatchet", examine: "Good for ashwood. Patient with everything else.",
+     value: 8, tool: Some((skill: Timbering, tier: 1, level: 1))),
+    (id: "glass_hatchet", name: "Glass hatchet", examine: "It bites through bark like it's angry at it.",
+     value: 60, tool: Some((skill: Timbering, tier: 2, level: 15))),
+    (id: "embersteel_hatchet", name: "Embersteel hatchet", examine: "Warm to hold, even in the rain.",
+     value: 220, tool: Some((skill: Timbering, tier: 3, level: 30))),
+    (id: "reed_rod", name: "Reed rod", examine: "A springy marsh reed with a bone hook.",
+     value: 6, tool: Some((skill: Angling, tier: 1, level: 1))),
+    (id: "bone_sickle", name: "Bone sickle", examine: "A curved blade of whale bone, for cutting herbs.",
+     value: 6, tool: Some((skill: Gleaning, tier: 1, level: 1))),
+
+    // Delving
+    (id: "cinderstone", name: "Cinderstone", examine: "Rust-red ore, still faintly warm.", value: 6),
+    (id: "obsidian_shard", name: "Obsidian shard", examine: "Volcanic glass. Smiths and knappers want it.", value: 14),
+    (id: "embersteel_ore", name: "Embersteel ore", examine: "Dark ore with a glow trapped inside.", value: 30),
+
+    // Timbering
+    (id: "ashwood_logs", name: "Ashwood logs", examine: "Grey wood that burns slow and hot.", value: 5),
+    (id: "emberwood_logs", name: "Emberwood logs", examine: "The heartwood is the colour of coals.", value: 18),
+
+    // Angling
+    (id: "raw_ashfin", name: "Raw ashfin", examine: "A small grey fish from the shallows.", value: 4),
+    (id: "raw_glowgill", name: "Raw glowgill", examine: "Its gills still shine faintly orange.", value: 15),
+
+    // Gleaning
+    (id: "emberleaf", name: "Emberleaf", examine: "A red-veined herb that's warm to the touch.", value: 5),
+    (id: "saltwort", name: "Saltwort", examine: "A fleshy shore plant that tastes of the sea.", value: 12),
+
+    // Forging
+    (id: "cinder_bar", name: "Cinder bar", examine: "A bar of reddish iron, smelted from cinderstone.", value: 16),
+    (id: "embersteel_bar", name: "Embersteel bar", examine: "It glows when you breathe on it.", value: 70),
+    (id: "cinder_nails", name: "Cinder nails", examine: "Every roof in Cinderhold is held on with these.",
+     stackable: true, value: 2),
+
+    // Hearthcraft
+    (id: "ashfin", name: "Ashfin", examine: "Grilled over the hearth. Smoky and good.", value: 9, heals: Some(6)),
+    (id: "glowgill", name: "Glowgill", examine: "Cooked, it still glows a little. Delicious.", value: 30, heals: Some(14)),
+    (id: "burnt_fish", name: "Burnt fish", examine: "It was a fish once."),
+
+    // Alchemy
+    (id: "vial", name: "Empty vial", examine: "Thin glass, blown in Cinderhold.", value: 3),
+    (id: "warming_draught", name: "Warming draught", examine: "A cup of fire. Settles the nerves.", value: 22, heals: Some(8)),
+    (id: "brine_tonic", name: "Brine tonic", examine: "Salty, sharp and strangely bracing.", value: 50, heals: Some(18)),
+
+    // Weapons: `level` is the style's skill level needed to wield them.
+    (id: "cinder_sword", name: "Cinder sword", examine: "Heavy, plain and honest.", value: 40,
+     equip: Some((slot: MainHand, attack: 6, strength: 5, weapon: Some((style: Blade, speed: 4, range: 1))))),
+    (id: "glass_sword", name: "Glass sword", examine: "An obsidian edge on a cinder spine. Mind your fingers.", value: 120,
+     equip: Some((slot: MainHand, attack: 14, strength: 12, level: 15, weapon: Some((style: Blade, speed: 4, range: 1))))),
+    (id: "embersteel_sword", name: "Embersteel sword", examine: "The blade glows when it's angry.", value: 400,
+     equip: Some((slot: MainHand, attack: 24, strength: 22, level: 30, weapon: Some((style: Blade, speed: 4, range: 1))))),
+    (id: "ashwood_bow", name: "Ashwood bow", examine: "A short bow of grey ashwood. Its arrows are whittled as you go.", value: 45,
+     equip: Some((slot: MainHand, attack: 6, strength: 5, weapon: Some((style: Fletch, speed: 5, range: 6))))),
+    (id: "emberwood_bow", name: "Emberwood bow", examine: "Long, red and eager.", value: 260,
+     equip: Some((slot: MainHand, attack: 16, strength: 14, level: 20, weapon: Some((style: Fletch, speed: 5, range: 7))))),
+    (id: "ember_wand", name: "Ember wand", examine: "A twig of emberwood that spits sparks when waved.", value: 50,
+     equip: Some((slot: MainHand, attack: 6, strength: 6, weapon: Some((style: Ember, speed: 5, range: 5))))),
+    (id: "glowing_staff", name: "Glowing staff", examine: "Embersteel bound into emberwood. It hums.", value: 280,
+     equip: Some((slot: MainHand, attack: 16, strength: 15, level: 20, weapon: Some((style: Ember, speed: 5, range: 6))))),
+
+    // Armour: `level` is the Vigor level needed to wear it.
+    (id: "cinder_helm", name: "Cinder helm", examine: "Keeps the rain and the beetles off.", value: 20,
+     equip: Some((slot: Head, defence: 3))),
+    (id: "cinder_body", name: "Cinder hauberk", examine: "Rings of cinder iron. Noisy.", value: 55,
+     equip: Some((slot: Body, defence: 7))),
+    (id: "cinder_legs", name: "Cinder greaves", examine: "Iron for the shins.", value: 35,
+     equip: Some((slot: Legs, defence: 5))),
+    (id: "cinder_shield", name: "Cinder shield", examine: "Round, dented, dependable.", value: 40,
+     equip: Some((slot: OffHand, defence: 6))),
+    (id: "embersteel_body", name: "Embersteel hauberk", examine: "Light as cloth, warm as a hearth.", value: 260,
+     equip: Some((slot: Body, defence: 16, level: 25))),
+    (id: "ember_ring", name: "Ember ring", examine: "A band of glass with a coal caught inside.", value: 150,
+     equip: Some((slot: Ring, attack: 3, strength: 3))),
+
+    // Creature drops
+    (id: "beetle_shell", name: "Beetle shell", examine: "Grey and glossy. Brannoc says it makes good buttons.", value: 3),
+    (id: "glass_spine", name: "Glass spine", examine: "A stalker's spine: sharp, clear and worth something.", value: 25),
+]

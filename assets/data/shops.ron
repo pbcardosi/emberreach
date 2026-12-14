@@ -1,0 +1,21 @@
+// Cinderhold's shops. Stock is shared by everyone on the server. Every
+// `restock_ticks`, each item moves one step back towards its normal amount:
+// sold-out items come back, and things players sold drift away.
+// `buys` lists what the shop will take; leave it out to buy anything with
+// a value.
+[
+    (id: "provisions", name: "Cinderhold Provisions", keeper: "Ida",
+     greeting: "Vials, tools, a hot fish. What'll it be?",
+     stock: [("vial", 20), ("ashfin", 10), ("flint_pick", 3), ("flint_hatchet", 3),
+             ("reed_rod", 3), ("bone_sickle", 3), ("ashwood_bow", 2), ("ember_wand", 2), ("emberwood_bow", 1)],
+     restock_ticks: 20),
+    (id: "smithy", name: "The Glowing Anvil", keeper: "Brannoc",
+     greeting: "Ore, bars, blades. I buy what I can use.",
+     stock: [("cinder_bar", 10), ("glass_pick", 1), ("glass_hatchet", 1), ("cinder_sword", 2), ("cinder_helm", 2),
+             ("ember_ring", 1)],
+     buys: ["cinderstone", "obsidian_shard", "embersteel_ore", "cinder_bar", "embersteel_bar", "cinder_nails",
+            "flint_pick", "glass_pick", "embersteel_pick", "flint_hatchet", "glass_hatchet", "embersteel_hatchet",
+            "cinder_sword", "glass_sword", "embersteel_sword", "cinder_helm", "cinder_body", "cinder_legs",
+            "cinder_shield", "embersteel_body", "ember_ring", "beetle_shell", "glass_spine"],
+     restock_ticks: 40),
+]

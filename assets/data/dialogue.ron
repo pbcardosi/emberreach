@@ -1,0 +1,105 @@
+// What people on the square say. A conversation starts at the first entry
+// whose conditions hold. Options show only when their `requires` hold; on
+// choosing one, its `actions` run, then it goes to `goto` (or ends).
+// Conditions: NotStarted(quest), OnStep(quest, n), Done(quest), Has(item, qty).
+// Actions: StartQuest(quest), Advance(quest).
+[
+    (npc: "provisions", name: "Ida",
+     entries: [
+        ([OnStep("kindling", 0)], "waiting"),
+        ([Done("kindling")], "after"),
+        ([], "hello"),
+     ],
+     nodes: [
+        (id: "hello", text: "Busy day. The hearth eats wood faster than I can split it.",
+         options: [
+            (text: "Can I help?", requires: [NotStarted("kindling")], goto: Some("ask")),
+            (text: "Just looking."),
+         ]),
+        (id: "ask", text: "Bring me five ashwood logs and I'll make it worth your while. There's plenty of ashwood past the square.",
+         options: [
+            (text: "I'll fetch them.", actions: [StartQuest("kindling")], goto: Some("thanks")),
+            (text: "Not now."),
+         ]),
+        (id: "thanks", text: "Good. Five logs. Not the wet ones.",
+         options: [(text: "Goodbye.")]),
+        (id: "waiting", text: "Got those logs?",
+         options: [
+            (text: "Here you are.", requires: [OnStep("kindling", 0), Has("ashwood_logs", 5)],
+             actions: [Advance("kindling")], goto: Some("paid")),
+            (text: "Not yet."),
+         ]),
+        (id: "paid", text: "Lovely, dry and straight. Here's something for your trouble, and a hot fish for the road.",
+         options: [(text: "Thanks, Ida.")]),
+        (id: "after", text: "That wood's kept the hearth going all week. Anything else?",
+         options: [(text: "Just saying hello.")]),
+     ]),
+
+    (npc: "smithy", name: "Brannoc",
+     entries: [
+        ([OnStep("bars", 0)], "waiting"),
+        ([Done("bars")], "after"),
+        ([], "hello"),
+     ],
+     nodes: [
+        (id: "hello", text: "If you're here to gawp, gawp quietly.",
+         options: [
+            (text: "You look busy.", requires: [NotStarted("bars")], goto: Some("ask")),
+            (text: "Sorry."),
+         ]),
+        (id: "ask", text: "Busy? I've orders for half the island. Smelt me three cinder bars at the forge and I'll make you a helm.",
+         options: [
+            (text: "Three bars. Done.", actions: [StartQuest("bars")], goto: Some("ok")),
+            (text: "I'm no smith."),
+         ]),
+        (id: "ok", text: "Cinderstone goes in the forge, bars come out. Even you can't get that wrong.",
+         options: [(text: "We'll see.")]),
+        (id: "waiting", text: "Bars?",
+         options: [
+            (text: "Three cinder bars.", requires: [OnStep("bars", 0), Has("cinder_bar", 3)],
+             actions: [Advance("bars")], goto: Some("paid")),
+            (text: "Still working on it."),
+         ]),
+        (id: "paid", text: "Hm. Decent. Here's your helm, and a little extra. Don't tell anyone I'm generous.",
+         options: [(text: "Thanks.")]),
+        (id: "after", text: "Back again? Buy something or let me work.",
+         options: [(text: "Fine.")]),
+     ]),
+
+    (npc: "wend", name: "Old Wend",
+     entries: [
+        ([OnStep("beetles", 0)], "how"),
+        ([OnStep("beetles", 1)], "hunting"),
+        ([OnStep("beetles", 2)], "report"),
+        ([Done("beetles")], "after"),
+        ([], "hello"),
+     ],
+     nodes: [
+        (id: "hello", text: "Sit a moment. These old bones remember when Cinderhold was three huts and a fire.",
+         options: [
+            (text: "Is something wrong?", requires: [NotStarted("beetles")], goto: Some("trouble")),
+            (text: "Another time."),
+         ]),
+        (id: "trouble", text: "The ash beetles. They've taken to chewing the young trees in the ashwood. Too many of them this year.",
+         options: [
+            (text: "I could thin them out.", actions: [StartQuest("beetles")], goto: Some("how")),
+            (text: "That's not my problem."),
+         ]),
+        (id: "how", text: "They're slow, and they don't bite unless you start it. Take a blade, or a bow. Four should send the rest running.",
+         options: [
+            (text: "I'll see to it.", requires: [OnStep("beetles", 0)], actions: [Advance("beetles")]),
+            (text: "Let me get ready first."),
+         ]),
+        (id: "hunting", text: "Four beetles, mind. The ashwood starts just past the square.",
+         options: [(text: "On my way.")]),
+        (id: "report", text: "Well? Are the young trees safe?",
+         options: [
+            (text: "The beetles won't trouble them.", requires: [OnStep("beetles", 2)],
+             actions: [Advance("beetles")], goto: Some("paid")),
+         ]),
+        (id: "paid", text: "Ha! You've a good heart. Here: warming draughts from Ida's sister, and some embers I'd put by.",
+         options: [(text: "Thank you, Wend.")]),
+        (id: "after", text: "The young trees are coming on nicely, thanks to you.",
+         options: [(text: "Glad to hear it.")]),
+     ]),
+]

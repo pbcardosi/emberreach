@@ -1,0 +1,23 @@
+# Emberreach server settings. Every line is optional; these are the defaults.
+# Relative paths are relative to the directory you start the server in.
+
+# UDP for the game and TCP for logins, on the same port.
+bind = "0.0.0.0:5150"
+max_players = 64
+
+# SQLite database. Created on first run.
+database = "emberreach.db"
+
+# TLS certificate and key for the login service. Generated on first run if
+# both are missing. Back up key.pem and keep it private: players' clients
+# remember this certificate and refuse to log in if it changes.
+certificate = "cert.pem"
+private_key = "key.pem"
+
+motd = "Welcome to Cinderhold. Mind the lava."
+
+# Abuse limits, per IP address.
+login_failures_per_minute = 5
+accounts_per_hour = 10
+
+autosave_seconds = 60
